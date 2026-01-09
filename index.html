@@ -1,0 +1,773 @@
+<!doctype html>
+<html lang="ms" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Teka Teki Ejaan</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&amp;display=swap" rel="stylesheet">
+  <style>
+    body {
+      box-sizing: border-box;
+    }
+    * {
+      font-family: 'Nunito', sans-serif;
+    }
+    .letter-tile {
+      transition: all 0.2s ease;
+      cursor: grab;
+      user-select: none;
+    }
+    .letter-tile:hover {
+      transform: scale(1.1);
+    }
+    .letter-tile:active {
+      cursor: grabbing;
+    }
+    .letter-tile.selected {
+      transform: scale(0.95);
+      opacity: 0.5;
+    }
+    .answer-slot {
+      transition: all 0.2s ease;
+    }
+    .answer-slot.filled {
+      background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+      color: white;
+      transform: scale(1.05);
+    }
+    .answer-slot.wrong {
+      animation: shake 0.5s ease;
+      background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%) !important;
+    }
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-5px); }
+      40%, 80% { transform: translateX(5px); }
+    }
+    @keyframes bounce-in {
+      0% { transform: scale(0); opacity: 0; }
+      50% { transform: scale(1.2); }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    @keyframes float {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-10px); }
+    }
+    .bounce-in {
+      animation: bounce-in 0.4s ease forwards;
+    }
+    .float-animation {
+      animation: float 3s ease-in-out infinite;
+    }
+    .level-badge {
+      background: linear-gradient(135deg, var(--badge-start) 0%, var(--badge-end) 100%);
+    }
+    .confetti {
+      position: fixed;
+      pointer-events: none;
+      z-index: 100;
+    }
+    @keyframes confetti-fall {
+      0% { transform: translateY(-100px) rotate(0deg); opacity: 1; }
+      100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+    }
+    .progress-bar {
+      transition: width 0.5s ease;
+    }
+  </style>
+  <style>@view-transition { navigation: auto; }</style>
+  <script src="/_sdk/data_sdk.js" type="text/javascript"></script>
+ </head>
+ <body class="h-full overflow-auto">
+  <div id="app" class="min-h-full w-full bg-gradient-to-br from-purple-600 via-pink-500 to-orange-400 p-4 md:p-6"><!-- Header -->
+   <header class="text-center mb-6 bg-white/10 backdrop-blur-md rounded-3xl p-6 border-4 border-white/30 shadow-2xl">
+    <div class="mb-3">
+     <p class="text-white/80 text-sm font-semibold tracking-wide">PERMAINAN BAHASA MELAYU</p>
+    </div>
+    <h1 id="game-title" class="text-3xl md:text-4xl font-extrabold text-white drop-shadow-lg mb-2">TEKA TEKI EJAAN</h1>
+    <p id="instruction-text" class="text-white/90 text-lg mb-3">Susun huruf untuk melengkapkan ejaan yang betul!</p>
+    <div class="mt-3">
+     <p class="text-white/70 text-xs font-medium">HAK MILIK: 2026©ZAMBRIE BIN MOHAMMED</p>
+    </div>
+   </header><!-- Score & Level Display -->
+   <div class="flex justify-center gap-4 mb-6 flex-wrap">
+    <div class="bg-white/20 backdrop-blur-sm rounded-2xl px-4 py-2 flex items-center gap-2"><span class="text-2xl">  </span> <span class="text-white font-bold text-xl" id="score">0</span>
+    </div>
+    <div class="bg-white/20 backdrop-blur-sm rounded-2xl px-4 py-2 flex items-center gap-2"><span class="text-2xl">🏆</span> <span class="text-white font-bold text-xl">Soalan: <span id="question-num">1</span>/30</span>
+    </div>
+    <div id="level-badge" class="level-badge rounded-2xl px-4 py-2 flex items-center gap-2" style="--badge-start: #3b82f6; --badge-end: #1d4ed8;"><span class="text-2xl" id="level-emoji">   </span> <span class="text-white font-bold text-sm" id="level-name">ARAS 1: MENGINGAT</span>
+    </div>
+   </div><!-- Progress Bar -->
+   <div class="max-w-2xl mx-auto mb-6">
+    <div class="bg-white/30 rounded-full h-3 overflow-hidden">
+     <div id="progress-bar" class="progress-bar bg-gradient-to-r from-yellow-400 to-green-400 h-full rounded-full" style="width: 0%"></div>
+    </div>
+   </div><!-- Main Game Card -->
+   <main class="max-w-2xl mx-auto">
+    <div class="bg-white rounded-3xl shadow-2xl p-6 md:p-8"><!-- Riddle Section -->
+     <div class="bg-gradient-to-r from-indigo-50 to-purple-50 rounded-2xl p-5 mb-6 border-2 border-indigo-100">
+      <div class="flex items-start gap-3"><span class="text-4xl float-animation">🤔</span>
+       <div>
+        <h2 class="font-bold text-indigo-800 mb-1">Teka Teki:</h2>
+        <p id="riddle-text" class="text-gray-700 text-lg leading-relaxed">Luar hijau, dalam merah, berbiji hitam.</p>
+       </div>
+      </div>
+     </div><!-- Answer Slots -->
+     <div class="mb-6">
+      <h3 class="text-center font-bold text-gray-600 mb-3">Jawapan:</h3>
+      <div id="answer-container" class="flex justify-center items-center gap-3 flex-wrap"><!-- Answer slots will be generated here -->
+      </div>
+     </div><!-- Available Letters -->
+     <div class="mb-6">
+      <h3 class="text-center font-bold text-gray-600 mb-3">Pilih Huruf:</h3>
+      <div id="letters-container" class="flex justify-center gap-2 flex-wrap"><!-- Letter tiles will be generated here -->
+      </div>
+     </div><!-- Action Buttons -->
+     <div class="flex justify-center gap-3 flex-wrap"><button id="clear-btn" class="bg-gray-200 hover:bg-gray-300 text-gray-700 font-bold py-3 px-6 rounded-xl transition-all flex items-center gap-2"> <span>🔄</span> Padam Semua </button> <button id="hint-btn" class="bg-amber-400 hover:bg-amber-500 text-white font-bold py-3 px-6 rounded-xl transition-all flex items-center gap-2"> <span>💡</span> Petunjuk (-10 mata) </button> <button id="check-btn" class="bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-600 hover:to-emerald-700 text-white font-bold py-3 px-6 rounded-xl transition-all flex items-center gap-2 shadow-lg"> <span>✅</span> Semak Jawapan </button>
+     </div><!-- Vowel Selection Modal -->
+     <div id="vowel-modal" class="mt-4 bg-gradient-to-r from-amber-50 to-yellow-50 rounded-2xl p-4 border-2 border-amber-200 hidden">
+      <p class="text-center font-bold text-amber-800 mb-3">Pilih SATU huruf vokal:</p>
+      <div id="vowel-buttons" class="flex justify-center gap-3 flex-wrap"><!-- Vowel buttons will be generated here -->
+      </div>
+     </div><!-- Feedback Message -->
+     <div id="feedback" class="mt-4 text-center font-bold text-lg hidden"></div>
+    </div>
+   </main><!-- Win Modal -->
+   <div id="win-modal" class="fixed inset-0 bg-black/50 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-3xl p-8 max-w-md w-full text-center transform scale-95 opacity-0 transition-all duration-300" id="win-modal-content">
+     <div class="text-6xl mb-4">
+      🎉
+     </div>
+     <h2 class="text-2xl font-extrabold text-gray-800 mb-2">Tahniah!</h2>
+     <p class="text-gray-600 mb-4">Anda telah menyelesaikan semua teka teki!</p>
+     <div class="bg-gradient-to-r from-yellow-100 to-orange-100 rounded-2xl p-4 mb-6">
+      <p class="text-gray-700">Skor Akhir:</p>
+      <p class="text-4xl font-extrabold text-orange-600" id="final-score">0/3000</p>
+     </div><button id="restart-btn" class="bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 text-white font-bold py-3 px-8 rounded-xl transition-all"> 🔄 Main Semula </button>
+    </div>
+   </div>
+  </div>
+  <script>
+    // Game Data - All riddles organized by level
+    const gameData = {
+      level1: {
+        name: "ARAS 1: MENGINGAT",
+        emoji: "🧠",
+        color: { start: "#3b82f6", end: "#1d4ed8" },
+        questions: [
+          { riddle: "Luar hijau, dalam merah, berbiji hitam.", answer: "TEMBIKAI" },
+          { riddle: "Berwarna kuning, dikupas sebelum dimakan.", answer: "PISANG" },
+          { riddle: "Haiwan berbunyi 'meow' dan berbulu.", answer: "KUCING" },
+          { riddle: "Digunakan untuk menulis dan ada pemadam.", answer: "PENSEL" },
+          { riddle: "Bangunan tempat murid membaca buku.", answer: "PERPUSTAKAAN" }
+        ]
+      },
+      level2: {
+        name: "ARAS 2: MEMAHAMI",
+        emoji: "📚",
+        color: { start: "#10b981", end: "#059669" },
+        questions: [
+          { riddle: "Kulit keras berduri, isi kuning, bau kuat.", answer: "DURIAN" },
+          { riddle: "Muncul waktu malam, tidak bercahaya sendiri.", answer: "BULAN" },
+          { riddle: "Digunakan untuk melihat masa di sekolah.", answer: "JAM" },
+          { riddle: "Haiwan hidup dalam air dan bernafas dengan insang.", answer: "IKAN" },
+          { riddle: "Tempat murid makan semasa rehat.", answer: "KAFETARIA" }
+        ]
+      },
+      level3: {
+        name: "ARAS 3: MENGAPLIKASI",
+        emoji: "💡",
+        color: { start: "#f59e0b", end: "#d97706" },
+        questions: [
+          { riddle: "Semakin digunakan, semakin pendek.", answer: "PENSEL" },
+          { riddle: "Dipijak panas waktu tengah hari, sejuk ketika hujan.", answer: "JALAN" },
+          { riddle: "Ada sayap, bukan burung, membawa manusia.", answer: "KAPAL TERBANG" },
+          { riddle: "Benda kecil di tangan, boleh telefon dan mesej.", answer: "TELEFON PINTAR" },
+          { riddle: "Tempat rawatan ringan murid di sekolah.", answer: "BILIK KESIHATAN" }
+        ]
+      },
+      level4: {
+        name: "ARAS 4: MENGANALISIS",
+        emoji: "🔍",
+        color: { start: "#8b5cf6", end: "#7c3aed" },
+        questions: [
+          { riddle: "Boleh dilihat tetapi tidak boleh dipegang, wujud kerana cahaya.", answer: "BAYANG BAYANG" },
+          { riddle: "Haiwan membawa rumah sendiri dan bergerak perlahan.", answer: "SIPUT" },
+          { riddle: "Negara kecil, maju, dan simbolnya singa separuh ikan.", answer: "SINGAPURA" },
+          { riddle: "Haiwan aktif waktu malam, guna bunyi untuk bergerak.", answer: "KELAWAR" },
+          { riddle: "Bangunan sunyi, membantu murid berfikir dan mencari maklumat.", answer: "PUSAT SUMBER" }
+        ]
+      },
+      level5: {
+        name: "ARAS 5: MENILAI",
+        emoji: "⚖️",
+        color: { start: "#ec4899", end: "#db2777" },
+        questions: [
+          { riddle: "Negara terkenal dengan menara besi dan seni makanan.", answer: "PERANCIS" },
+          { riddle: "Negara banyak gunung berapi dan pulau, jiran Malaysia.", answer: "INDONESIA" },
+          { riddle: "Haiwan besar, berbelalai, dan hidup berkumpulan.", answer: "GAJAH" },
+          { riddle: "Tempat keputusan penting sekolah dibuat, bukan bilik darjah.", answer: "PEJABAT SEKOLAH" },
+          { riddle: "Ada kunci tetapi tidak boleh membuka pintu. Apakah itu?", answer: "PAPAN KEKUNCI" }
+        ]
+      },
+      level6: {
+        name: "ARAS 6: MENCIPTA",
+        emoji: "   ",
+        color: { start: "#ef4444", end: "#dc2626" },
+        questions: [
+          { riddle: "Tidak bercakap tetapi menyampaikan maklumat.", answer: "BUKU" },
+          { riddle: "Boleh terbang tanpa sayap dan menangis tanpa mata.", answer: "AWAN" },
+          { riddle: "Tidak hidup tetapi boleh 'makan' dan 'tidur'.", answer: "TELEFON" },
+          { riddle: "Ada muka tetapi tiada mata, membantu mengurus masa.", answer: "JAM" },
+          { riddle: "Digunakan semua orang, tidak boleh dilihat, tetapi sangat penting.", answer: "UDARA" }
+        ]
+      }
+    };
+
+    // Extra letters to confuse players
+    const extraLetters = "BCDEFGHJKLMNOPQRSTUVWXYZ";
+
+    // Game State
+    let currentQuestionIndex = 0;
+    let allQuestions = [];
+    let currentAnswer = "";
+    let userAnswer = [];
+    let availableLetters = [];
+    let score = 0;
+    let hintsUsed = 0;
+    let attempts = 0;
+    let maxAttempts = 2;
+
+    // Default config
+    const defaultConfig = {
+      game_title: "TEKA TEKI EJAAN",
+      instruction_text: "Susun huruf untuk melengkapkan ejaan yang betul!",
+      background_color: "#7c3aed",
+      card_color: "#ffffff",
+      text_color: "#1f2937",
+      button_color: "#10b981",
+      accent_color: "#f59e0b",
+      font_family: "Nunito"
+    };
+
+    // Initialize all questions
+    function initializeQuestions() {
+      allQuestions = [];
+      Object.values(gameData).forEach(level => {
+        level.questions.forEach(q => {
+          allQuestions.push({
+            ...q,
+            levelName: level.name,
+            levelEmoji: level.emoji,
+            levelColor: level.color
+          });
+        });
+      });
+      // Shuffle questions
+      allQuestions = shuffleArray(allQuestions);
+    }
+
+    // Shuffle array
+    function shuffleArray(array) {
+      const newArray = [...array];
+      for (let i = newArray.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [newArray[i], newArray[j]] = [newArray[j], newArray[i]];
+      }
+      return newArray;
+    }
+
+    // Generate letters for current question
+    function generateLetters(answer) {
+      // Remove spaces from answer to get only letters
+      let letters = answer.replace(/ /g, '').split('');
+      
+      // Add 3 extra confusing letters
+      const usedLetters = new Set(letters);
+      let extraCount = 0;
+      while (extraCount < 3) {
+        const randomLetter = extraLetters[Math.floor(Math.random() * extraLetters.length)];
+        letters.push(randomLetter);
+        extraCount++;
+      }
+      
+      return shuffleArray(letters);
+    }
+
+    // Render answer slots
+    function renderAnswerSlots() {
+      const container = document.getElementById('answer-container');
+      container.innerHTML = '';
+      
+      // Split answer into words
+      const words = currentAnswer.split(' ');
+      const answerWithoutSpaces = currentAnswer.replace(/ /g, '');
+      let letterIndex = 0;
+      
+      words.forEach((word, wordIndex) => {
+        // Create a word container
+        const wordContainer = document.createElement('div');
+        wordContainer.className = 'flex gap-2';
+        
+        // Create slots for each letter in the word
+        for (let i = 0; i < word.length; i++) {
+          const slot = document.createElement('div');
+          slot.className = 'answer-slot w-10 h-12 md:w-12 md:h-14 bg-gray-100 border-2 border-dashed border-indigo-500 rounded-xl flex items-center justify-center text-xl md:text-2xl font-bold text-gray-800';
+          slot.dataset.index = letterIndex;
+          
+          if (userAnswer[letterIndex]) {
+            slot.textContent = userAnswer[letterIndex];
+            slot.classList.add('filled');
+            slot.classList.remove('border-dashed');
+            const currentIndex = letterIndex;
+            slot.addEventListener('click', () => removeLetterFromSlot(currentIndex));
+          }
+          
+          wordContainer.appendChild(slot);
+          letterIndex++;
+        }
+        
+        container.appendChild(wordContainer);
+        
+        // Add spacer between words (not after last word)
+        if (wordIndex < words.length - 1) {
+          const spacer = document.createElement('div');
+          spacer.className = 'w-6 flex items-center justify-center text-gray-400 text-2xl font-bold';
+          spacer.textContent = '•';
+          container.appendChild(spacer);
+        }
+      });
+    }
+
+    // Render available letters
+    function renderLetters() {
+      const container = document.getElementById('letters-container');
+      container.innerHTML = '';
+      
+      availableLetters.forEach((letter, index) => {
+        const tile = document.createElement('div');
+        tile.className = 'letter-tile w-10 h-12 md:w-12 md:h-14 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-xl flex items-center justify-center text-xl md:text-2xl font-bold text-white shadow-lg';
+        tile.textContent = letter;
+        tile.dataset.index = index;
+        
+        if (letter === null) {
+          tile.classList.add('selected');
+          tile.textContent = '';
+        } else {
+          tile.addEventListener('click', () => selectLetter(index));
+        }
+        
+        container.appendChild(tile);
+      });
+    }
+
+    // Select a letter
+    function selectLetter(index) {
+      const letter = availableLetters[index];
+      if (!letter) return;
+      
+      // Find first empty slot in answer (skip spaces)
+      const answerWithoutSpaces = currentAnswer.replace(/ /g, '');
+      const emptySlotIndex = userAnswer.findIndex(l => l === null);
+      if (emptySlotIndex === -1) return;
+      
+      userAnswer[emptySlotIndex] = letter;
+      availableLetters[index] = null;
+      
+      renderAnswerSlots();
+      renderLetters();
+      hideFeedback();
+    }
+
+    // Remove letter from slot
+    function removeLetterFromSlot(slotIndex) {
+      const letter = userAnswer[slotIndex];
+      if (!letter) return;
+      
+      // Find first null in availableLetters to put it back
+      const emptyIndex = availableLetters.findIndex(l => l === null);
+      if (emptyIndex !== -1) {
+        availableLetters[emptyIndex] = letter;
+      }
+      
+      userAnswer[slotIndex] = null;
+      
+      renderAnswerSlots();
+      renderLetters();
+      hideFeedback();
+    }
+
+    // Clear all answers
+    function clearAnswers() {
+      const answerWithoutSpaces = currentAnswer.replace(/ /g, '');
+      userAnswer = new Array(answerWithoutSpaces.length).fill(null);
+      availableLetters = generateLetters(currentAnswer);
+      renderAnswerSlots();
+      renderLetters();
+      hideFeedback();
+    }
+
+    // Show hint - Display vowel selection
+    function showHint() {
+      const correctAnswerWithoutSpaces = currentAnswer.replace(/ /g, '');
+      const vowels = ['A', 'E', 'I', 'O', 'U'];
+      const vowelsInAnswer = new Set();
+      
+      // Find which vowels are in the answer
+      for (let i = 0; i < correctAnswerWithoutSpaces.length; i++) {
+        const letter = correctAnswerWithoutSpaces[i];
+        if (vowels.includes(letter)) {
+          vowelsInAnswer.add(letter);
+        }
+      }
+      
+      if (vowelsInAnswer.size === 0) {
+        showFeedback("💡 Tiada huruf vokal dalam jawapan ini!", "text-blue-600");
+        return;
+      }
+      
+      // Show vowel selection modal
+      const modal = document.getElementById('vowel-modal');
+      const buttonsContainer = document.getElementById('vowel-buttons');
+      buttonsContainer.innerHTML = '';
+      
+      vowelsInAnswer.forEach(vowel => {
+        const button = document.createElement('button');
+        button.className = 'bg-gradient-to-br from-amber-400 to-orange-500 hover:from-amber-500 hover:to-orange-600 text-white font-extrabold py-3 px-6 rounded-xl transition-all shadow-lg text-2xl';
+        button.textContent = vowel;
+        button.addEventListener('click', () => selectVowelHint(vowel));
+        buttonsContainer.appendChild(button);
+      });
+      
+      modal.classList.remove('hidden');
+      hideFeedback();
+    }
+    
+    // Select vowel hint
+    function selectVowelHint(selectedVowel) {
+      const correctAnswerWithoutSpaces = currentAnswer.replace(/ /g, '');
+      
+      // Find ALL positions of selected vowel
+      const vowelPositions = [];
+      for (let i = 0; i < correctAnswerWithoutSpaces.length; i++) {
+        if (correctAnswerWithoutSpaces[i] === selectedVowel && userAnswer[i] !== selectedVowel) {
+          vowelPositions.push(i);
+        }
+      }
+      
+      // Fill ALL positions with the selected vowel
+      let filledCount = 0;
+      for (const position of vowelPositions) {
+        // Find the vowel in available letters
+        const letterIndex = availableLetters.findIndex(l => l === selectedVowel);
+        
+        if (letterIndex !== -1) {
+          // Remove current letter in slot if any
+          if (userAnswer[position]) {
+            const emptyAvailIndex = availableLetters.findIndex(l => l === null);
+            if (emptyAvailIndex !== -1) {
+              availableLetters[emptyAvailIndex] = userAnswer[position];
+            }
+          }
+          
+          userAnswer[position] = selectedVowel;
+          availableLetters[letterIndex] = null;
+          filledCount++;
+        }
+      }
+      
+      // ALWAYS deduct 10 points when vowel button is clicked
+      hintsUsed++;
+      score = Math.max(0, score - 10);
+      document.getElementById('score').textContent = score;
+      
+      // Hide vowel modal
+      document.getElementById('vowel-modal').classList.add('hidden');
+      
+      renderAnswerSlots();
+      renderLetters();
+      
+      // Show appropriate feedback
+      if (vowelPositions.length === 0) {
+        showFeedback(`💡 Semua huruf ${selectedVowel} sudah diisi! (-10 mata)`, "text-blue-600");
+      } else if (filledCount > 0) {
+        const message = filledCount === 1 
+          ? `💡 Huruf ${selectedVowel} ditambah! (-10 mata)`
+          : `💡 ${filledCount} huruf ${selectedVowel} ditambah! (-10 mata)`;
+        showFeedback(message, "text-amber-600");
+      } else {
+        showFeedback(`💡 Huruf ${selectedVowel} tidak tersedia! (-10 mata)`, "text-red-600");
+      }
+    }
+
+    // Check answer
+    function checkAnswer() {
+      const userAnswerStr = userAnswer.join('');
+      const correctAnswerWithoutSpaces = currentAnswer.replace(/ /g, '');
+      
+      if (userAnswerStr.length !== correctAnswerWithoutSpaces.length || userAnswer.includes(null)) {
+        showFeedback("⚠️ Sila lengkapkan semua huruf!", "text-amber-600");
+        return;
+      }
+      
+      attempts++;
+      
+      if (userAnswerStr === correctAnswerWithoutSpaces) {
+        // Correct!
+        const baseScore = 100;
+        const earnedScore = baseScore;
+        score += earnedScore;
+        
+        document.getElementById('score').textContent = score;
+        showFeedback(`🎉 Betul! +${earnedScore} mata`, "text-green-600");
+        
+        // Create confetti
+        createConfetti();
+        
+        // Next question after delay
+        setTimeout(() => {
+          currentQuestionIndex++;
+          if (currentQuestionIndex >= allQuestions.length) {
+            showWinModal();
+          } else {
+            loadQuestion();
+          }
+        }, 1500);
+      } else {
+        // Wrong
+        if (attempts >= maxAttempts) {
+          // Show answer after 2 attempts
+          showFeedback(`    Jawapan betul: ${currentAnswer} (Tiada markah)`, "text-red-600");
+          
+          // Fill in the correct answer
+          userAnswer = correctAnswerWithoutSpaces.split('');
+          availableLetters = availableLetters.map(() => null);
+          renderAnswerSlots();
+          renderLetters();
+          
+          // Next question after delay
+          setTimeout(() => {
+            currentQuestionIndex++;
+            if (currentQuestionIndex >= allQuestions.length) {
+              showWinModal();
+            } else {
+              loadQuestion();
+            }
+          }, 3000);
+        } else {
+          // Still have attempts left
+          const attemptsLeft = maxAttempts - attempts;
+          showFeedback(`❌ Cuba lagi! (${attemptsLeft} percubaan lagi)`, "text-red-600");
+          
+          // Shake animation on slots
+          document.querySelectorAll('.answer-slot.filled').forEach(slot => {
+            slot.classList.add('wrong');
+            setTimeout(() => slot.classList.remove('wrong'), 500);
+          });
+        }
+      }
+    }
+
+    // Show feedback
+    function showFeedback(message, colorClass) {
+      const feedback = document.getElementById('feedback');
+      feedback.textContent = message;
+      feedback.className = `mt-4 text-center font-bold text-lg ${colorClass}`;
+      feedback.classList.remove('hidden');
+    }
+
+    // Hide feedback
+    function hideFeedback() {
+      document.getElementById('feedback').classList.add('hidden');
+    }
+
+    // Load question
+    function loadQuestion() {
+      const question = allQuestions[currentQuestionIndex];
+      currentAnswer = question.answer;
+      const answerWithoutSpaces = currentAnswer.replace(/ /g, '');
+      userAnswer = new Array(answerWithoutSpaces.length).fill(null);
+      availableLetters = generateLetters(currentAnswer);
+      hintsUsed = 0;
+      attempts = 0;
+      
+      // Update UI
+      document.getElementById('riddle-text').textContent = question.riddle;
+      document.getElementById('question-num').textContent = currentQuestionIndex + 1;
+      document.getElementById('level-name').textContent = question.levelName;
+      document.getElementById('level-emoji').textContent = question.levelEmoji;
+      
+      const badge = document.getElementById('level-badge');
+      badge.style.setProperty('--badge-start', question.levelColor.start);
+      badge.style.setProperty('--badge-end', question.levelColor.end);
+      
+      // Update progress bar
+      const progress = ((currentQuestionIndex) / allQuestions.length) * 100;
+      document.getElementById('progress-bar').style.width = `${progress}%`;
+      
+      renderAnswerSlots();
+      renderLetters();
+      hideFeedback();
+    }
+
+    // Create confetti
+    function createConfetti() {
+      const colors = ['#ff6b6b', '#4ecdc4', '#ffe66d', '#95e1d3', '#f38181', '#aa96da'];
+      
+      for (let i = 0; i < 30; i++) {
+        const confetti = document.createElement('div');
+        confetti.className = 'confetti';
+        confetti.style.cssText = `
+          left: ${Math.random() * 100}%;
+          top: -20px;
+          width: ${Math.random() * 10 + 5}px;
+          height: ${Math.random() * 10 + 5}px;
+          background: ${colors[Math.floor(Math.random() * colors.length)]};
+          border-radius: ${Math.random() > 0.5 ? '50%' : '0'};
+          animation: confetti-fall ${Math.random() * 2 + 2}s linear forwards;
+          animation-delay: ${Math.random() * 0.5}s;
+        `;
+        document.body.appendChild(confetti);
+        
+        setTimeout(() => confetti.remove(), 4000);
+      }
+    }
+
+    // Show win modal
+    function showWinModal() {
+      const modal = document.getElementById('win-modal');
+      const content = document.getElementById('win-modal-content');
+      const maxScore = allQuestions.length * 100; // 30 questions × 100 points = 3000
+      document.getElementById('final-score').textContent = `${score}/${maxScore}`;
+      
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      
+      setTimeout(() => {
+        content.style.transform = 'scale(1)';
+        content.style.opacity = '1';
+      }, 50);
+      
+      createConfetti();
+    }
+
+    // Restart game
+    function restartGame() {
+      const modal = document.getElementById('win-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      
+      currentQuestionIndex = 0;
+      score = 0;
+      document.getElementById('score').textContent = '0';
+      
+      initializeQuestions();
+      loadQuestion();
+    }
+
+    // Apply config to UI
+    function applyConfig(config) {
+      const gameTitle = document.getElementById('game-title');
+      const instructionText = document.getElementById('instruction-text');
+      
+      if (gameTitle) gameTitle.textContent = config.game_title || defaultConfig.game_title;
+      if (instructionText) instructionText.textContent = config.instruction_text || defaultConfig.instruction_text;
+      
+      // Apply colors
+      const app = document.getElementById('app');
+      if (app && config.background_color) {
+        app.style.background = `linear-gradient(135deg, ${config.background_color} 0%, ${adjustColor(config.background_color, -30)} 50%, ${adjustColor(config.background_color, -60)} 100%)`;
+      }
+      
+      // Apply font
+      if (config.font_family) {
+        document.body.style.fontFamily = `${config.font_family}, Nunito, sans-serif`;
+      }
+    }
+
+    // Helper to adjust color brightness
+    function adjustColor(hex, amount) {
+      const num = parseInt(hex.replace('#', ''), 16);
+      const r = Math.min(255, Math.max(0, (num >> 16) + amount));
+      const g = Math.min(255, Math.max(0, ((num >> 8) & 0x00FF) + amount));
+      const b = Math.min(255, Math.max(0, (num & 0x0000FF) + amount));
+      return `#${(1 << 24 | r << 16 | g << 8 | b).toString(16).slice(1)}`;
+    }
+
+    // Event Listeners
+    document.getElementById('clear-btn').addEventListener('click', clearAnswers);
+    document.getElementById('hint-btn').addEventListener('click', showHint);
+    document.getElementById('check-btn').addEventListener('click', checkAnswer);
+    document.getElementById('restart-btn').addEventListener('click', restartGame);
+
+    // Initialize SDK
+    if (window.elementSdk) {
+      window.elementSdk.init({
+        defaultConfig: defaultConfig,
+        onConfigChange: async (config) => {
+          applyConfig(config);
+        },
+        mapToCapabilities: (config) => ({
+          recolorables: [
+            {
+              get: () => config.background_color || defaultConfig.background_color,
+              set: (value) => {
+                config.background_color = value;
+                window.elementSdk.setConfig({ background_color: value });
+              }
+            },
+            {
+              get: () => config.card_color || defaultConfig.card_color,
+              set: (value) => {
+                config.card_color = value;
+                window.elementSdk.setConfig({ card_color: value });
+              }
+            },
+            {
+              get: () => config.text_color || defaultConfig.text_color,
+              set: (value) => {
+                config.text_color = value;
+                window.elementSdk.setConfig({ text_color: value });
+              }
+            },
+            {
+              get: () => config.button_color || defaultConfig.button_color,
+              set: (value) => {
+                config.button_color = value;
+                window.elementSdk.setConfig({ button_color: value });
+              }
+            },
+            {
+              get: () => config.accent_color || defaultConfig.accent_color,
+              set: (value) => {
+                config.accent_color = value;
+                window.elementSdk.setConfig({ accent_color: value });
+              }
+            }
+          ],
+          borderables: [],
+          fontEditable: {
+            get: () => config.font_family || defaultConfig.font_family,
+            set: (value) => {
+              config.font_family = value;
+              window.elementSdk.setConfig({ font_family: value });
+            }
+          },
+          fontSizeable: undefined
+        }),
+        mapToEditPanelValues: (config) => new Map([
+          ["game_title", config.game_title || defaultConfig.game_title],
+          ["instruction_text", config.instruction_text || defaultConfig.instruction_text]
+        ])
+      });
+    }
+
+    // Initialize game
+    initializeQuestions();
+    loadQuestion();
+    applyConfig(defaultConfig);
+  </script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9bb3856306011ec5',t:'MTc2Nzk1NzM3MS4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
